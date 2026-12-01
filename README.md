@@ -45,7 +45,7 @@ pip install requests        # Python
 
 ## Price History of Any ASIN
 
-Every price Asin read for an ASIN on a marketplace over the period, whoever tracks it, oldest first, with the lowest, highest and average of those prices. A history of more than 5000 points is thinned evenly, keeping its first and last point. Free, limited to 600 reads per hour: no credit is used and nothing is read from Amazon, so an ASIN nobody tracked yet has an empty history.
+Every price Asin read for an ASIN on a marketplace over the period, whoever tracks it, oldest first, with the lowest, highest and average of those prices. A price the store gave in another currency than the marketplace's isn't part of it. A history of more than 5000 points is thinned evenly, keeping its first and last point. No credit is used and nothing is read from Amazon, so an ASIN nobody tracked yet has an empty history; limited to 600 reads per hour. The free plan reads the last 30 days: history_limited says when the period asked for was cut.
 
 `GET https://www.asin.dev/api/v1/history` · **Free** · [API reference](https://www.asin.dev/docs)
 
@@ -55,7 +55,7 @@ Every price Asin read for an ASIN on a marketplace over the period, whoever trac
 |---|---|---|---|---|
 | `asin` | query | string | ✅ | 10-character ASIN |
 | `marketplace` | query | string (`com`, `co.uk`, `de`, `fr`, `it`, `es`) | — | Amazon store, e.g. com for amazon.com |
-| `days` | query | integer | — | History period in days |
+| `days` | query | integer | — | History period in days. The free plan reads the last 30: history_days says which period was returned. |
 
 ### Python example
 
@@ -93,6 +93,8 @@ type PriceHistoryOfAnyAsin = {
   lowest_price?: number;
   highest_price?: number;
   average_price?: number;
+  history_days?: number;
+  history_limited?: boolean;
   history?: {
     price?: number;
     in_stock?: boolean;
@@ -129,6 +131,8 @@ Example response from the API reference, abridged.
   "lowest_price": 74.5,
   "highest_price": 99.99,
   "average_price": 84.83,
+  "history_days": 90,
+  "history_limited": false,
   "history": [
     {
       "price": 99.99,
@@ -158,6 +162,8 @@ Example response from the API reference, abridged.
 | `lowest_price` | number | Lowest price of the period |
 | `highest_price` | number | Highest price of the period |
 | `average_price` | number | Average of the period's prices |
+| `history_days` | integer | Days the history covers |
+| `history_limited` | boolean | true when the period asked for was cut to the free plan's 30 days |
 | `history[]` | object[] |  |
 | `history[].price` | number | null when there was no offer |
 | `history[].in_stock` | boolean | Whether it was in stock |
@@ -167,7 +173,7 @@ Example response from the API reference, abridged.
 
 ## Price History of a Tracked Product
 
-The product's latest state and every price read of the period, oldest first. The history covers every read of this ASIN on this marketplace, including those made before you added it, so a product added today can come with months of prices; created_at says when you added it. A history of more than 5000 points is thinned evenly, keeping its first and last point.
+The product's latest state and every price read of the period, oldest first. The history covers every read of this ASIN on this marketplace, including those made before you added it, so a product added today can come with months of prices; created_at says when you added it. A price the store gave in another currency than the marketplace's isn't part of it. A history of more than 5000 points is thinned evenly, keeping its first and last point. The free plan reads the last 30 days: history_limited says when the period asked for was cut.
 
 `GET https://www.asin.dev/api/v1/products/{id}` · **No credit** · [API reference](https://www.asin.dev/docs)
 
@@ -176,7 +182,7 @@ The product's latest state and every price read of the period, oldest first. The
 | Parameter | In | Type | Required | Description |
 |---|---|---|---|---|
 | `id` | path | string | ✅ | product_id returned when the product was added |
-| `days` | query | integer | — | History period in days |
+| `days` | query | integer | — | History period in days. The free plan reads the last 30: history_days says which period was returned. |
 
 ### Python example
 
@@ -225,12 +231,12 @@ type PriceHistoryOfATrackedProduct = {
   best_sellers_rank?: string;
   target_price?: number;
   alert_on_drop?: boolean;
+  alerts_paused?: boolean;
   interval_minutes?: number;
   status?: string;
   last_error?: string;
   found_on?: string[];
   checking?: boolean;
-  last_checked_at?: string;
   [key: string]: unknown;
 };
 
@@ -258,7 +264,7 @@ Example response from the API reference, abridged.
   "marketplace": "com",
   "url": "https://www.amazon.com/dp/B09DFCB66S",
   "title": "Wireless Earbuds, Bluetooth 5.3, Noise Cancelling",
-  "image": "https://m.media-amazon.com/images/I/…jpg",
+  "image": "https://m.media-amazon.com/images/I/61SUj2aKoEL.jpg",
   "brand": "Example Audio",
   "currency": "USD",
   "price": 79.99,
@@ -272,12 +278,12 @@ Example response from the API reference, abridged.
   "best_sellers_rank": "#152 in Electronics",
   "target_price": 70,
   "alert_on_drop": true,
+  "alerts_paused": false,
   "interval_minutes": 1440,
   "status": "active",
   "last_error": null,
   "found_on": [],
-  "checking": false,
-  "last_checked_at": "2026-11-03T08:00:12.441Z"
+  "checking": false
 }
 ```
 
@@ -294,7 +300,7 @@ Example response from the API reference, abridged.
 | `brand` | string | Brand shown by Amazon |
 | `currency` | string | ISO code, e.g. USD, EUR, JPY |
 | `price` | number | Latest price; null when there is no offer |
-| `first_price` | number | Price at the first check |
+| `first_price` | number | Price at the first check. It starts over, like lowest_price and highest_price, if the price's currency changes. A price the store converted to another currency  |
 | `lowest_price` | number | Lowest price seen |
 | `highest_price` | number | Highest price seen |
 | `in_stock` | boolean | null until the first check |
@@ -303,13 +309,13 @@ Example response from the API reference, abridged.
 | `seller` | string | Seller of the offer shown (Buy Box) |
 | `best_sellers_rank` | string | Main Best Sellers Rank |
 | `target_price` | number | Alert threshold |
-| `alert_on_drop` | boolean | Email when the price drops or the product is back in stock |
+| `alert_on_drop` | boolean | Email when the price drops or the product is back in stock (on the free plan, for the first 5 products with an alert) |
+| `alerts_paused` | boolean | true when the product has an alert set (alert_on_drop or target_price) but no email goes: past the free plan's 5 products with an alert. A plan or a credit pack |
 | `interval_minutes` | integer | Minutes between two checks |
 | `status` | string | Paused products aren't checked |
 | `last_error` | string | Why the last check didn't go through, if it didn't |
 | `found_on` | string[] | When last_error is product_not_found: marketplaces where the ASIN exists |
 | `checking` | boolean | A check is due or running; poll until it's false |
-| `last_checked_at` | string | When the last check ran |
 
 ## Code examples in other languages
 

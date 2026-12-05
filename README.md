@@ -234,9 +234,9 @@ type PriceHistoryOfATrackedProduct = {
   alerts_paused?: boolean;
   interval_minutes?: number;
   status?: string;
+  pause_reason?: string;
   last_error?: string;
   found_on?: string[];
-  checking?: boolean;
   [key: string]: unknown;
 };
 
@@ -281,9 +281,9 @@ Example response from the API reference, abridged.
   "alerts_paused": false,
   "interval_minutes": 1440,
   "status": "active",
+  "pause_reason": null,
   "last_error": null,
-  "found_on": [],
-  "checking": false
+  "found_on": []
 }
 ```
 
@@ -313,9 +313,9 @@ Example response from the API reference, abridged.
 | `alerts_paused` | boolean | true when the product has an alert set (alert_on_drop or target_price) but no email goes: past the free plan's 5 products with an alert. A plan or a credit pack |
 | `interval_minutes` | integer | Minutes between two checks |
 | `status` | string | Paused products aren't checked |
+| `pause_reason` | string | Who paused it: user (you, resumed with paused: false) or team (our team: only we resume it, write to us; paused: false answers paused_by_team). null while activ |
 | `last_error` | string | Why the last check didn't go through, if it didn't |
 | `found_on` | string[] | When last_error is product_not_found: marketplaces where the ASIN exists |
-| `checking` | boolean | A check is due or running; poll until it's false |
 
 ## Code examples in other languages
 
